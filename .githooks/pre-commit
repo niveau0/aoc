@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Reject commits containing plaintext puzzle inputs.
+files=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.txt$' || true)
+if [ -n "$files" ]; then
+    echo "refusing to commit plaintext inputs (use 'just seal <year> <day>'):" >&2
+    echo "$files" >&2
+    exit 1
+fi
