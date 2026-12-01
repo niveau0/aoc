@@ -48,7 +48,9 @@ new year day:
     if [ -e "$dir" ]; then echo "$dir already exists" >&2; exit 1; fi
     mkdir -p "$dir"
     cp -R "{{root}}/tpl/Cargo.toml" "{{root}}/tpl/Cargo.lock" "{{root}}/tpl/src" "$dir/"
-    sed -i '' 's/^name = .*/name = "day{{day}}"/' "$dir/Cargo.toml"
+    # portable in-place edit (BSD sed wants -i '', GNU sed does not)
+    sed 's/^name = .*/name = "day{{day}}"/' "$dir/Cargo.toml" > "$dir/Cargo.toml.tmp"
+    mv "$dir/Cargo.toml.tmp" "$dir/Cargo.toml"
     touch "$dir/puzzle.txt" "$dir/test.txt"
     echo "created $dir"
 
