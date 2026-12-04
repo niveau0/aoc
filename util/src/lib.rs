@@ -1,20 +1,26 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
-use std::io::Read;
 #[cfg(target_family = "unix")]
 use termion;
 
 #[derive(Debug, Clone)]
-pub struct Map<A: Eq + Display + Clone> {
+pub struct Map<A: Eq + Display + Clone + Copy> {
     content: Vec<Vec<A>>,
     width: usize,
     height: usize,
-    wall_token: A,
-    goal_token: A,
+    wall_token: Option<A>,
+    goal_token: Option<A>,
+    marker_token: Option<A>,
 }
 
-impl<A: Eq + Display + Clone> Map<A> {
-    pub fn new(content: Vec<Vec<A>>, wall_token: A, goal_token: A) -> Self {
+impl<A: Eq + Display + Clone + Copy> From<Vec<Vec<A>>> for Map<A> {
+    fn from(value: Vec<Vec<A>>) -> Self {
+        Map::new(value)
+    }
+}
+
+impl<A: Eq + Display + Clone + Copy> Map<A> {
+    pub fn new(content: Vec<Vec<A>>) -> Self {
         let height = content.len();
         if height < 1 {
             panic!("Empty map")
@@ -27,8 +33,36 @@ impl<A: Eq + Display + Clone> Map<A> {
             content,
             width,
             height,
-            wall_token,
-            goal_token,
+            wall_token: None,
+            goal_token: None,
+            marker_token: None,
+        }
+    }
+
+    pub fn with_wall(mut self, wall_token: A) -> Self {
+        self.wall_token = Some(wall_token);
+        self
+    }
+
+    pub fn with_goal(mut self, goal_token: A) -> Self {
+        self.goal_token = Some(goal_token);
+        self
+    }
+
+    pub fn with_marker(mut self, marker_token: A) -> Self {
+        self.marker_token = Some(marker_token);
+        self
+    }
+
+    pub fn is_inside(&self, pos: (usize, usize)) -> bool {
+        pos.0 < self.width && pos.1 < self.height
+    }
+
+    pub fn token(&self, pos: (usize, usize)) -> Option<A> {
+        if self.is_inside(pos) {
+            Some(self.content[pos.1][pos.0])
+        } else {
+            None
         }
     }
 
@@ -56,19 +90,20 @@ impl<A: Eq + Display + Clone> Map<A> {
             if open_set.is_empty() {
                 break;
             }
-            let (current, _) = { open_set
-                .iter()
-                .filter_map(|pos| best_cost_via_node.get(pos).map(|cost| (*pos, cost)))
-                .min_by(|a, b| a.1.cmp(&b.1))
-                .unwrap()
+            let (current, _) = {
+                open_set
+                    .iter()
+                    .filter_map(|pos| best_cost_via_node.get(pos).map(|cost| (*pos, cost)))
+                    .min_by(|a, b| a.1.cmp(b.1))
+                    .unwrap()
             };
 
             if current == end {
                 return Some(self.reconstruct_path(&came_from, end));
-            // } else {
-            //     let path = self.reconstruct_path(&came_from, current);
-            //     self.print_map((&'O', &path.iter().cloned().collect()));
-            //     std::io::stdin().read(&mut [0u8]).unwrap();
+                // } else {
+                //     let path = self.reconstruct_path(&came_from, current);
+                //     self.print_map((&'O', &path.iter().cloned().collect()));
+                //     std::io::stdin().read(&mut [0u8]).unwrap();
             }
 
             open_set.remove(&current);
@@ -120,19 +155,32 @@ impl<A: Eq + Display + Clone> Map<A> {
         total_path
     }
 
+    /// Checks if the specified position is the goal. If no goal token is set, this function always returns false.
     pub fn is_goal(&self, pos: (usize, usize)) -> bool {
-        self.content[pos.1][pos.0] == self.goal_token
+        if !self.is_inside(pos) {
+            return false;
+        }
+        self.goal_token
+            .map(|g| self.content[pos.1][pos.0] == g)
+            .unwrap_or(false)
     }
 
+    /// Inserts a wall at the specified position. If no wall token is set, this function does nothing.
     pub fn insert_wall(&mut self, pos: &(usize, usize)) {
-        self.content[pos.1][pos.0] = self.wall_token.clone();
+        if let Some(w) = self.wall_token {
+            self.content[pos.1][pos.0] = w;
+        }
     }
 
+    /// Checks if the specified position is a wall. If no wall token is set, this function always returns false.
+    /// If the position is out of bounds, this function also returns true.
     pub fn is_wall(&self, pos: (usize, usize)) -> bool {
-        if pos.0 >= self.width || pos.1 >= self.height {
+        if !self.is_inside(pos) {
             return true;
         }
-        self.content[pos.1][pos.0] == self.wall_token
+        self.wall_token
+            .map(|w| self.content[pos.1][pos.0] == w)
+            .unwrap_or(false)
     }
 
     pub fn width(&self) -> usize {
@@ -140,7 +188,7 @@ impl<A: Eq + Display + Clone> Map<A> {
     }
 
     pub fn height(&self) -> usize {
-        self.width
+        self.height
     }
 
     pub fn find_token(&self, token: A) -> (usize, usize) {
@@ -167,13 +215,17 @@ impl<A: Eq + Display + Clone> Map<A> {
         print!("{}", termion::cursor::Goto(pos.0 as u16, pos.1 as u16));
     }
 
-    pub fn print_map(&self, marker: (&dyn Display, &HashSet<(usize, usize)>)) {
+    /// Prints the map with a marker at the specified positions. The marker is a tuple of a displayable object and a set of positions.
+    pub fn print_map(&self, marker_positions: Option<&HashSet<(usize, usize)>>) {
         self.clear();
         (0..self.height).for_each(|y| {
             (0..self.width).for_each(|x| {
                 self.goto((x + 1, y + 1));
-                if marker.1.contains(&(x, y)) {
-                    print!("{}", marker.0);
+                if let Some(marker) = self.marker_token
+                    && let Some(positions) = marker_positions
+                    && positions.contains(&(x, y))
+                {
+                    print!("{}", marker);
                 } else {
                     print!("{}", self.content[y][x]);
                 }
