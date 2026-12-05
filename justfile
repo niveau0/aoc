@@ -24,7 +24,7 @@ init-key:
     echo "$identity" | age -p -a -o key.age
     echo "created key.age and key.pub"
 
-# run a day with the real input (default args: puzzle.txt)
+# run a day with input (default args: puzzle.txt)
 run year day *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -32,13 +32,18 @@ run year day *args:
     [ $# -gt 0 ] || set -- puzzle.txt
     "{{root}}/.just/exec.sh" "{{year}}" "{{day}}" "$@"
 
-# run a day with test input (default args: test.txt)
+# run a days tests
 test year day *args:
     #!/usr/bin/env bash
     set -euo pipefail
     shift 2
-    [ $# -gt 0 ] || set -- test.txt
-    "{{root}}/.just/exec.sh" "{{year}}" "{{day}}" "$@"
+    dir="{{root}}/{{year}}/{{day}}"
+    if [ -e "$dir/Cargo.toml" ]; then
+        cargo test --manifest-path "$dir/Cargo.toml" "$@"
+    else
+        echo "no Cargo.toml in $dir" >&2
+        exit 1
+    fi
 
 # create a new day from tpl/
 new year day:
