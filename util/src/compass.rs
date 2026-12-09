@@ -16,6 +16,33 @@ impl Compass {
             Compass::W => Compass::E,
         }
     }
+
+    pub fn bit(&self) -> u8 {
+        *self as u8
+    }
+
+    pub fn offset(&self) -> (isize, isize) {
+        match self {
+            Compass::N => (0, -1),
+            Compass::E => (1, 0),
+            Compass::S => (0, 1),
+            Compass::W => (-1, 0),
+        }
+    }
+}
+
+impl TryFrom<(isize, isize)> for Compass {
+    type Error = String;
+
+    fn try_from(value: (isize, isize)) -> Result<Self, Self::Error> {
+        match value {
+            (0, -1) => Ok(Compass::N),
+            (1, 0) => Ok(Compass::N),
+            (0, 1) => Ok(Compass::N),
+            (-1, 0) => Ok(Compass::N),
+            _ => Err(format!("Illegal offset {:?}", value)),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,5 +70,9 @@ impl FullCompass {
             FullCompass::W => FullCompass::E,
             FullCompass::NW => FullCompass::SE,
         }
+    }
+
+    pub fn bit(&self) -> u8 {
+        *self as u8
     }
 }
