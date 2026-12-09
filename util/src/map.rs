@@ -66,6 +66,14 @@ impl<A: Eq + Display + Clone + Copy> Map<A> {
         }
     }
 
+    pub fn replace_token(&mut self, pos: (usize, usize), token: A) -> bool {
+        if self.is_inside(pos) {
+            self.content[pos.1][pos.0] = token;
+            true
+        } else {
+            false
+        }
+    }
     fn cost(&self, pos: (usize, usize), goal: (usize, usize)) -> usize {
         // for dijkstra this should be 0
         pos.0.abs_diff(goal.0) + pos.1.abs_diff(goal.1)
@@ -108,7 +116,7 @@ impl<A: Eq + Display + Clone + Copy> Map<A> {
 
             open_set.remove(&current);
 
-            for neighbor in self.neighbors(&current) {
+            for neighbor in self.neighbor_positions(&current) {
                 let tentative_cost = cheapest_to_node[&current] + 1; // d(current, neighbor);
                 let neighbor_cost = cheapest_to_node.get(&neighbor).unwrap_or(&usize::MAX);
                 if tentative_cost < *neighbor_cost {
@@ -124,7 +132,7 @@ impl<A: Eq + Display + Clone + Copy> Map<A> {
         None
     }
 
-    fn neighbors(&self, pos: &(usize, usize)) -> Vec<(usize, usize)> {
+    pub fn neighbor_positions(&self, pos: &(usize, usize)) -> Vec<(usize, usize)> {
         let mut neighbors = Vec::new();
 
         if !self.is_wall((pos.0 + 1, pos.1)) {
@@ -141,6 +149,7 @@ impl<A: Eq + Display + Clone + Copy> Map<A> {
         }
         neighbors
     }
+
     fn reconstruct_path(
         &self,
         came_from: &HashMap<(usize, usize), (usize, usize)>,
