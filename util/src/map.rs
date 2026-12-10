@@ -200,21 +200,21 @@ impl<A: Eq + Display + Clone + Copy> Map<A> {
         self.height
     }
 
-    pub fn find_token(&self, token: A) -> (usize, usize) {
+    pub fn find_token(&self, token: A) -> Option<(usize, usize)> {
         for r in 0..self.height {
             for c in 0..self.width {
                 if self.content[r][c] == token {
-                    return (c, r);
+                    return Some((c, r));
                 }
             }
         }
-        panic!("No {} found", token)
+        None
     }
 
     #[cfg(target_family = "windows")]
-    fn clear(&self) {}
+    pub fn clear(&self) {}
     #[cfg(target_family = "unix")]
-    fn clear(&self) {
+    pub fn clear(&self) {
         print!("{}", termion::clear::All);
     }
     #[cfg(target_family = "windows")]
